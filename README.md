@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Next.js + Headless WordPress Starter
 
-## Getting Started
+A minimal, production-ready starter template for building corporate websites, blogs, and e-commerce storefronts with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, and **Headless WordPress**.
 
-First, run the development server:
+## Architecture
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Zero API Proxy Boilerplate:** Server Components fetch directly from WordPress REST API without intermediate `app/api` routes.
+- **WordPress Core Plugin (`wp-plugin/headless-core`):** Automatically exposes featured images, ACF fields, taxonomies, SEO metadata (RankMath/Yoast), and a unified `/core/v1/init` endpoint for menus and site options.
+- **On-Demand Revalidation:** Single `/api/revalidate` endpoint triggered automatically by WordPress webhooks on content or menu updates.
+- **Dynamic SEO & Sitemap:** Built-in `buildWpMetadata` helper, dynamic `sitemap.ts`, and `robots.ts`.
+- **Server Actions:** Ready-to-use Zod-validated form handling in `src/actions/form.ts`.
+- **Optional WooCommerce Module (`src/lib/wc`):** Isolated Store API client for products and cart management. Delete this folder for non-shop projects.
+
+## Project Structure
+
+```text
+├── wp-plugin/
+│   └── headless-core/
+│       └── headless-core.php
+└── src/
+    ├── actions/
+    │   └── form.ts
+    ├── app/
+    │   ├── api/revalidate/route.ts
+    │   ├── robots.ts
+    │   └── sitemap.ts
+    └── lib/
+        ├── wp/
+        │   ├── client.ts
+        │   ├── content.ts
+        │   ├── seo.ts
+        │   └── types.ts
+        └── wc/
+            ├── cart.ts
+            ├── client.ts
+            ├── products.ts
+            └── types.ts
+
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Quick Start
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 1. Install Dependencies
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm install
 
-## Learn More
+```
 
-To learn more about Next.js, take a look at the following resources:
+### 2. Configure Environment Variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Copy `.env.example` to `.env.local` and set your values:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```env
+WORDPRESS_URL=[https://cms.example.com](https://cms.example.com)
+REVALIDATE_SECRET=your-secret-token-here
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
-## Deploy on Vercel
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 3. Install the WordPress Plugin
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Zip the `wp-plugin/headless-core` directory.
+2. Upload and activate it in WordPress (`Plugins > Add New > Upload Plugin`).
+3. Go to `Settings > Headless Core` in WordPress and enter:
+* **Next.js Revalidate URL:** `https://your-frontend.com/api/revalidate`
+* **Revalidate Secret:** Must match `REVALIDATE_SECRET` in `.env.local`
+
+
+
+### 4. Run Development Server
+
+```bash
+pnpm dev
+
+```
+
+## Usage
+
+### Fetching Content (Posts, Pages, Custom Post Types)
+
+```ts
+import { wp } from "@/lib/wp/content";
+
+const { data: posts, totalPages } = await wp.getList("posts", { page: 1, per_page: 12 });
+const project = await wp.getBySlug("projects", "my-project-slug");
+const config = await wp.getGlobalConfig();
+
+```
+
+### Generating Metadata
+
+```ts
+import { wp } from "@/lib/wp/content";
+import { buildWpMetadata } from "@/lib/wp/seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const post = await wp.getBySlug("posts", slug);
+  return buildWpMetadata(post?.seo_data, `/blog/${slug}`);
+}
+
+```
+
+### WooCommerce (Optional)
+
+```ts
+import { wcProducts } from "@/lib/wc/products";
+import { wcCart } from "@/lib/wc/cart";
+
+const { data: products } = await wcProducts.getList({ per_page: 12 });
+const { cart, cartToken } = await wcCart.addItem(123, 1);
+
+```
+For corporate or blog sites without WooCommerce, simply remove src/lib/wc.
