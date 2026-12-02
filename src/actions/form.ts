@@ -1,55 +1,33 @@
 "use server";
 
-import { z } from "zod";
+import {
+    contactSchema,
+    type ContactFormValues,
+} from "@/lib/schemas/contact";
 
-const contactFormSchema = z.object({
-    name: z.string().trim().min(2, "نام باید حداقل ۲ کاراکتر باشد"),
-    email: z.email("ایمیل وارد شده معتبر نیست"),
-    phone: z.string().trim().optional(),
-    message: z.string().trim().min(10, "پیام باید حداقل ۱۰ کاراکتر باشد"),
-});
-
-export interface ContactActionState {
-    success: boolean;
+export interface ContactFormState {
+    status: "idle" | "success" | "error";
     message: string;
-    errors?: Record<string, string[]>;
 }
 
 export async function submitContactForm(
-    _prevState: ContactActionState,
-    formData: FormData
-): Promise<ContactActionState> {
-    const rawData = {
-        name: formData.get("name"),
-        email: formData.get("email"),
-        phone: formData.get("phone") || undefined,
-        message: formData.get("message"),
-    };
-
-    const parsed = contactFormSchema.safeParse(rawData);
+    values: ContactFormValues
+): Promise<ContactFormState> {
+    const parsed = contactSchema.safeParse(values);
 
     if (!parsed.success) {
-        const fieldErrors: Record<string, string[]> = {};
-        for (const issue of parsed.error.issues) {
-            const key = String(issue.path[0] || "form");
-            if (!fieldErrors[key]) {
-                fieldErrors[key] = [];
-            }
-            fieldErrors[key].push(issue.message);
-        }
-
         return {
-            success: false,
-            message: "لطفاً خطاهای فرم را برطرف کنید",
-            errors: fieldErrors,
+            status: "error",
+            message:
+                parsed.error.issues[0]?.message || "اطلاعات واردشده نامعتبر است.",
         };
     }
 
     const wpUrl = process.env.WORDPRESS_URL?.replace(/\/+$/, "");
     if (!wpUrl) {
         return {
-            success: false,
-            message: "تنظیمات سرور ناقص است",
+            status: "error",
+            message: "خطا در پیکربندی سرور.",
         };
     }
 
@@ -61,23 +39,28 @@ export async function submitContactForm(
             },
             body: JSON.stringify(parsed.data),
             cache: "no-store",
+            signal: AbortSignal.timeout(10000),
         });
 
-        if (!response.ok) {
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok || !data?.success) {
             return {
-                success: false,
-                message: "خطا در ارسال پیام، لطفاً دوباره تلاش کنید",
+                status: "error",
+                message:
+                    data?.message || "ارسال پیام با خطا مواجه شد. لطفاً دوباره تلاش کنید.",
             };
         }
 
         return {
-            success: true,
-            message: "پیام شما با موفقیت ارسال شد",
+            status: "success",
+            message:
+                "پیام شما با موفقیت ثبت شد. کارشناسان ما به‌زودی با شما تماس می‌گیرند.",
         };
     } catch {
         return {
-            success: false,
-            message: "عدم امکان برقراری ارتباط با سرور",
+            status: "error",
+            message: "ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.",
         };
     }
 }
