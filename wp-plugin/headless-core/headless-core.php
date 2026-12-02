@@ -11,6 +11,7 @@ if (!defined('ABSPATH')) {
 
 class Headless_Core_Plugin {
     public function __construct() {
+        add_action('init', [$this, 'register_post_types']);
         add_action('admin_menu', [$this, 'add_settings_page']);
         add_action('admin_init', [$this, 'register_settings']);
         add_action('rest_api_init', [$this, 'register_rest_fields']);
@@ -19,6 +20,38 @@ class Headless_Core_Plugin {
         add_action('delete_post', [$this, 'revalidate_on_post_delete'], 20);
         add_action('wp_update_nav_menu', [$this, 'revalidate_global']);
         add_action('acf/save_post', [$this, 'revalidate_on_acf_options'], 20);
+        add_filter('rest_allow_anonymous_comments', '__return_true');
+    }
+
+    public function register_post_types() {
+        register_post_type('hc_contact', [
+            'labels' => [
+                'name' => 'پیام‌های تماس',
+                'singular_name' => 'پیام تماس',
+            ],
+            'public' => false,
+            'show_ui' => true,
+            'show_in_menu' => true,
+            'menu_icon' => 'dashicons-email-alt',
+            'supports' => ['title', 'editor'],
+            'capabilities' => [
+                'create_posts' => 'do_not_allow',
+            ],
+            'map_meta_cap' => true,
+        ]);
+
+        register_post_type('testimonial', [
+            'labels' => [
+                'name' => 'نظرات مشتریان',
+                'singular_name' => 'نظر مشتری',
+            ],
+            'public' => true,
+            'show_in_rest' => true,
+            'rest_base' => 'testimonials',
+            'menu_icon' => 'dashicons-format-quote',
+            'supports' => ['title', 'editor', 'excerpt', 'thumbnail'],
+            'has_archive' => false,
+        ]);
     }
 
     public function add_settings_page() {
@@ -187,6 +220,118 @@ class Headless_Core_Plugin {
             'callback' => [$this, 'get_init_data'],
             'permission_callback' => '__return_true',
         ]);
+
+        register_rest_route('core/v1', '/contact', [
+            'methods' => 'POST',
+            'callback' => [$this, 'handle_contact_submission'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        register_rest_route('core/v1', '/product-reviews', [
+            'methods' => 'POST',
+            'callback' => [$this, 'handle_product_review_submission'],
+            'permission_callback' => '__return_true',
+        ]);
+    }
+
+    public function handle_contact_submission(WP_REST_Request $request) {
+        $params = $request->get_json_params();
+        $name = sanitize_text_field($params['name'] ?? '');
+        $email = sanitize_email($params['email'] ?? '');
+        $phone = sanitize_text_field($params['phone'] ?? '');
+        $message = sanitize_textarea_field($params['message'] ?? '');
+
+        if (empty($name) || empty($email) || !is_email($email) || empty($message)) {
+            return new WP_REST_Response([
+                'success' => false,
+                'message' => 'اطلاعات ارسالی ناقص یا نامعتبر است.',
+            ], 400);
+        }
+
+        $content = "نام: {$name}\nایمیل: {$email}\n";
+        if (!empty($phone)) {
+            $content .= "شماره تماس: {$phone}\n";
+        }
+        $content .= "\nمتن پیام:\n{$message}";
+
+        $post_id = wp_insert_post([
+            'post_type' => 'hc_contact',
+            'post_status' => 'publish',
+            'post_title' => sprintf('%s (%s)', $name, $phone ?: $email),
+            'post_content' => $content,
+        ]);
+
+        if (is_wp_error($post_id)) {
+            return new WP_REST_Response([
+                'success' => false,
+                'message' => 'خطا در ثبت پیام.',
+            ], 500);
+        }
+
+        $admin_email = get_option('admin_email');
+        if ($admin_email) {
+            wp_mail(
+                $admin_email,
+                sprintf('پیام جدید از فرم تماس: %s', $name),
+                $content,
+                ['Reply-To: ' . $name . ' <' . $email . '>']
+            );
+        }
+
+        return new WP_REST_Response([
+            'success' => true,
+            'id' => $post_id,
+        ], 201);
+    }
+
+    public function handle_product_review_submission(WP_REST_Request $request) {
+        $params = $request->get_json_params();
+        $product_id = absint($params['productId'] ?? 0);
+        $author_name = sanitize_text_field($params['authorName'] ?? '');
+        $author_email = sanitize_email($params['authorEmail'] ?? '');
+        $content = sanitize_textarea_field($params['content'] ?? '');
+        $rating = absint($params['rating'] ?? 5);
+
+        if (!$product_id || get_post_type($product_id) !== 'product') {
+            return new WP_REST_Response([
+                'success' => false,
+                'message' => 'محصول مورد نظر یافت نشد.',
+            ], 404);
+        }
+
+        if (empty($author_name) || empty($author_email) || !is_email($author_email) || empty($content)) {
+            return new WP_REST_Response([
+                'success' => false,
+                'message' => 'اطلاعات واردشده ناقص یا نامعتبر است.',
+            ], 400);
+        }
+
+        if ($rating < 1 || $rating > 5) {
+            $rating = 5;
+        }
+
+        $comment_id = wp_insert_comment([
+            'comment_post_ID' => $product_id,
+            'comment_author' => $author_name,
+            'comment_author_email' => $author_email,
+            'comment_content' => $content,
+            'comment_type' => 'review',
+            'comment_approved' => 0,
+        ]);
+
+        if (!$comment_id || is_wp_error($comment_id)) {
+            return new WP_REST_Response([
+                'success' => false,
+                'message' => 'خطا در ثبت دیدگاه.',
+            ], 500);
+        }
+
+        add_comment_meta($comment_id, 'rating', $rating, true);
+
+        return new WP_REST_Response([
+            'success' => true,
+            'id' => $comment_id,
+        ], 201);
     }
 
     public function get_init_data() {
