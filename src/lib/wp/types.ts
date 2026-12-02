@@ -16,6 +16,26 @@ export interface WpTerm {
     slug: string;
 }
 
+export interface WpCategory extends WpTerm {
+    description: string;
+    parent: number;
+    count: number;
+}
+
+export interface WpTag extends WpTerm {
+    description: string;
+    count: number;
+}
+
+export interface WpAuthor {
+    id: number;
+    name: string;
+    slug: string;
+    description: string;
+    url: string;
+    avatar_urls?: Record<string, string>;
+}
+
 export interface WpSeo {
     title: string;
     description: string;
@@ -30,6 +50,7 @@ export interface WpBaseItem<TAcf = Record<string, unknown>> {
     type: string;
     date: string;
     modified: string;
+    author?: number;
     title: WpRendered;
     content: WpRendered;
     excerpt: WpRendered;
@@ -56,6 +77,19 @@ export interface WpSiteConfig<TOptions = Record<string, unknown>> {
     };
     menus: Record<string, WpMenuItem[]>;
     options: TOptions | null;
+}
+
+export interface WpQueryParams {
+    page?: number;
+    per_page?: number;
+    search?: string;
+    slug?: string;
+    categories?: number | string;
+    tags?: number | string;
+    author?: number | string;
+    order?: "asc" | "desc";
+    orderby?: "date" | "id" | "include" | "title" | "slug" | "modified";
+    [key: string]: string | number | boolean | undefined;
 }
 
 export interface WpListResponse<T> {
