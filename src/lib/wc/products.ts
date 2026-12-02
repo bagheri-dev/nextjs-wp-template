@@ -26,12 +26,39 @@ export const wcProducts = {
 
     getBySlug: async (slug: string): Promise<WcProduct | null> => {
         const decodedSlug = safeDecodeSlug(slug);
-        const { data } = await wcFetch<WcProduct[]>("products", {
-            params: { slug: decodedSlug },
-            tags: ["wc", "products", `products-${decodedSlug}`],
-        });
+        const encodedSlug = encodeURIComponent(decodedSlug);
+        const tags = ["wc", "products", `products-${decodedSlug}`];
 
-        return data[0] ?? null;
+        try {
+            const { data } = await wcFetch<WcProduct>(`products/${encodedSlug}`, {
+                tags,
+            });
+            if (data && data.id) {
+                return data;
+            }
+        } catch {}
+
+        try {
+            const { data } = await wcFetch<WcProduct[]>("products", {
+                params: { slug: decodedSlug },
+                tags,
+            });
+            if (Array.isArray(data) && data.length > 0) {
+                return data[0];
+            }
+        } catch {}
+
+        try {
+            const { data } = await wcFetch<WcProduct[]>("products", {
+                params: { slug: encodedSlug.toLowerCase() },
+                tags,
+            });
+            if (Array.isArray(data) && data.length > 0) {
+                return data[0];
+            }
+        } catch {}
+
+        return null;
     },
 
     getCategories: async (

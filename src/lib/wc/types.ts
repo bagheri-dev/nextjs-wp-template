@@ -16,6 +16,26 @@ export interface WcCategory {
     image?: WcImage | null;
 }
 
+export interface WcAttributeTerm {
+    id: number;
+    name: string;
+    slug: string;
+}
+
+export interface WcAttribute {
+    id: number;
+    name: string;
+    taxonomy: string;
+    has_variations: boolean;
+    terms: WcAttributeTerm[];
+}
+
+export interface WcTag {
+    id: number;
+    name: string;
+    slug: string;
+}
+
 export interface WcPrices {
     price: string;
     regular_price: string;
@@ -36,6 +56,8 @@ export interface WcProduct {
     prices: WcPrices;
     images: WcImage[];
     categories: WcCategory[];
+    tags?: WcTag[];
+    attributes?: WcAttribute[];
     is_in_stock: boolean;
     is_purchasable: boolean;
     on_sale: boolean;
