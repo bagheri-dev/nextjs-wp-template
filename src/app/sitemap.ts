@@ -12,6 +12,14 @@ const SITEMAP_SOURCES: SitemapSource[] = [
     { postType: "posts", routePrefix: "/blog", priority: 0.7 },
 ];
 
+const normalizeSlug = (slug: string): string => {
+    try {
+        return encodeURIComponent(decodeURIComponent(slug));
+    } catch {
+        return encodeURIComponent(slug);
+    }
+};
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const siteUrl = (
         process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
@@ -30,7 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         SITEMAP_SOURCES.map(async (source) => {
             const { data } = await wp.getList(source.postType, { per_page: 100 });
             return data.map((item) => ({
-                url: `${siteUrl}${source.routePrefix}/${encodeURIComponent(item.slug)}`,
+                url: `${siteUrl}${source.routePrefix}/${normalizeSlug(item.slug)}`,
                 lastModified: new Date(item.modified),
                 changeFrequency: "weekly" as const,
                 priority: source.priority,
