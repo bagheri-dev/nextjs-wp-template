@@ -1,3 +1,5 @@
+import { WordPressAPIError } from "@/lib/errors";
+
 const getWpBaseUrl = (): string => {
     const url = process.env.WORDPRESS_URL;
     if (!url) {
@@ -42,10 +44,19 @@ export async function wpFetch<T>(
             revalidate,
             tags,
         },
+        signal: AbortSignal.timeout(10000),
     });
 
     if (!response.ok) {
-        throw new Error(`WP Fetch Error (${response.status}): ${cleanEndpoint}`);
+        const errorBody = await response.json().catch(() => null);
+        const message =
+            errorBody?.message || `WP Fetch Error (${response.status}): ${cleanEndpoint}`;
+        throw new WordPressAPIError(
+            message,
+            response.status,
+            cleanEndpoint,
+            errorBody?.code
+        );
     }
 
     const data = (await response.json()) as T;

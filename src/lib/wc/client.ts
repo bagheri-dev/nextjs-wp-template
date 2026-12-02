@@ -1,3 +1,5 @@
+import { WordPressAPIError } from "@/lib/errors";
+
 const getWpBaseUrl = (): string => {
     const url = process.env.WORDPRESS_URL;
     if (!url) {
@@ -64,6 +66,7 @@ export async function wcFetch<T>(
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(10000),
     };
 
     if (noStore || method !== "GET") {
@@ -76,8 +79,14 @@ export async function wcFetch<T>(
 
     if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        const message = errorBody?.message || `WC Fetch Error (${response.status}): ${cleanEndpoint}`;
-        throw new Error(message);
+        const message =
+            errorBody?.message || `WC Fetch Error (${response.status}): ${cleanEndpoint}`;
+        throw new WordPressAPIError(
+            message,
+            response.status,
+            `wc/store/v1/${cleanEndpoint}`,
+            errorBody?.code
+        );
     }
 
     const data = (await response.json()) as T;
