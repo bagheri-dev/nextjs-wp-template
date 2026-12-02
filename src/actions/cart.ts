@@ -33,14 +33,33 @@ async function getCartToken(): Promise<string | undefined> {
 
 async function saveCartToken(token: string | null): Promise<void> {
     if (!token) return;
-    const cookieStore = await cookies();
-    cookieStore.set(CART_TOKEN_COOKIE, token, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: CART_TOKEN_MAX_AGE,
-    });
+    try {
+        const cookieStore = await cookies();
+        cookieStore.set(CART_TOKEN_COOKIE, token, {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+            path: "/",
+            maxAge: CART_TOKEN_MAX_AGE,
+        });
+    } catch {
+        return;
+    }
+}
+
+async function ensureCartToken(): Promise<string> {
+    const existingToken = await getCartToken();
+    if (existingToken) {
+        return existingToken;
+    }
+
+    const { cartToken } = await wcCart.get();
+    if (!cartToken) {
+        throw new Error("دریافت شناسه سبد خرید از سرور ناموفق بود");
+    }
+
+    await saveCartToken(cartToken);
+    return cartToken;
 }
 
 export async function getCartAction(): Promise<CartActionResult> {
@@ -67,13 +86,13 @@ export async function addToCartAction(
     }
 
     try {
-        const token = await getCartToken();
+        const token = await ensureCartToken();
         const { cart, cartToken } = await wcCart.addItem(
             parsed.data.productId,
             parsed.data.quantity,
             token
         );
-        await saveCartToken(cartToken);
+        await saveCartToken(cartToken ?? token);
         return { success: true, cart };
     } catch (error) {
         return {
