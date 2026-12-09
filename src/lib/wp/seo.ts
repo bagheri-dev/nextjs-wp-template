@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
+import { siteConfig } from "@/site.config";
 import type { WpSeo } from "./types";
 
-const getSiteUrl = (): string => {
-    return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
-        /\/+$/,
-        ""
-    );
-};
+export function normalizeCanonicalPath(pathname = "/"): string {
+    const cleanPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
+    return `${siteConfig.url}${cleanPath}`;
+}
+
+export function truncateSeoText(text: string, maxLength: number): string {
+    const clean = text.replace(/\s+/g, " ").trim();
+    if (clean.length <= maxLength) {
+        return clean;
+    }
+    return `${clean.slice(0, maxLength - 1).trimEnd()}…`;
+}
 
 export function buildWpMetadata(
     seo: WpSeo | undefined,
-    pathname = "/"
+    pathname = "/",
 ): Metadata {
-    const siteUrl = getSiteUrl();
-    const cleanPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
-    const canonicalUrl = `${siteUrl}${cleanPath}`;
+    const canonicalUrl = normalizeCanonicalPath(pathname);
 
     if (!seo) {
         return {
@@ -35,6 +40,8 @@ export function buildWpMetadata(
             description: seo.description,
             url: canonicalUrl,
             type: "website",
+            locale: siteConfig.locale,
+            siteName: siteConfig.name,
             images: seo.ogImage ? [{ url: seo.ogImage }] : undefined,
         },
         twitter: {
