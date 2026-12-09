@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getPublicOrigin } from "@/lib/origin";
 
 const RESULT_COOKIE = "zarinpal_callback_result";
 const RESULT_PAGE_PATH = "/callback_order/result";
@@ -16,31 +17,6 @@ interface ZarinpalResult {
     card_pan?: string;
     fee_type?: string;
     fee?: string;
-}
-
-function getPublicOrigin(request: Request): string {
-    const forwardedHost = request.headers
-        .get("x-forwarded-host")
-        ?.split(",")[0]
-        ?.trim();
-    const host = forwardedHost || request.headers.get("host")?.trim();
-    const forwardedProto = request.headers
-        .get("x-forwarded-proto")
-        ?.split(",")[0]
-        ?.trim();
-
-    if (host) {
-        const proto =
-            forwardedProto ||
-            (new URL(request.url).protocol === "https:" ? "https" : "http");
-        return `${proto}://${host}`;
-    }
-
-    if (process.env.NEXT_PUBLIC_SITE_URL) {
-        return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "");
-    }
-
-    return new URL(request.url).origin;
 }
 
 function parseGatewayResult(raw: string): ZarinpalResult {

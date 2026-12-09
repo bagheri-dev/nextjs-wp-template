@@ -1,4 +1,5 @@
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
+import { isHttpsRequest } from "@/lib/http";
 
 export const AUTH_COOKIE_NAME = "wp_jwt_token";
 const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
@@ -27,21 +28,6 @@ interface WpMeResponse {
     first_name?: string;
     last_name?: string;
     email?: string;
-}
-
-async function isHttpsRequest(): Promise<boolean> {
-    const headerStore = await headers();
-    const forwardedProto = headerStore.get("x-forwarded-proto");
-    if (forwardedProto) {
-        return forwardedProto.split(",")[0]?.trim() === "https";
-    }
-
-    const origin = headerStore.get("origin") || headerStore.get("referer");
-    if (origin) {
-        return origin.startsWith("https://");
-    }
-
-    return (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://");
 }
 
 function getWpUrl(): string {

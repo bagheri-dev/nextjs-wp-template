@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteConfig } from "@/site.config";
 import { wp } from "@/lib/wp/content";
 
 interface SitemapSource {
@@ -21,13 +22,9 @@ const normalizeSlug = (slug: string): string => {
 };
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const siteUrl = (
-        process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-    ).replace(/\/+$/, "");
-
     const entries: MetadataRoute.Sitemap = [
         {
-            url: siteUrl,
+            url: siteConfig.url,
             lastModified: new Date(),
             changeFrequency: "daily",
             priority: 1,
@@ -38,12 +35,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         SITEMAP_SOURCES.map(async (source) => {
             const { data } = await wp.getList(source.postType, { per_page: 100 });
             return data.map((item) => ({
-                url: `${siteUrl}${source.routePrefix}/${normalizeSlug(item.slug)}`,
+                url: `${siteConfig.url}${source.routePrefix}/${normalizeSlug(item.slug)}`,
                 lastModified: new Date(item.modified),
                 changeFrequency: "weekly" as const,
                 priority: source.priority,
             }));
-        })
+        }),
     );
 
     for (const result of results) {

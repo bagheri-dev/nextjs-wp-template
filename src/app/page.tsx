@@ -57,7 +57,10 @@ const setupSteps = [
 
 export default function HomePage() {
     return (
-        <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100 selection:bg-sky-400/30 selection:text-sky-200">
+        <div
+            dir="ltr"
+            className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100 selection:bg-sky-400/30 selection:text-sky-200"
+        >
             <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(56,189,248,0.18),transparent)]"
@@ -155,7 +158,9 @@ export default function HomePage() {
                                         </linearGradient>
                                     </defs>
                                 </svg>
-                                <span className="text-sm font-semibold text-white">Next.js 16</span>
+                                <span className="text-sm font-semibold text-white">
+                  Next.js 16
+                </span>
                             </div>
 
                             <span className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/5 text-xs font-bold text-sky-400">
@@ -171,7 +176,9 @@ export default function HomePage() {
                                 >
                                     <path d="M12 2C6.486 2 2 6.486 2 12s4.486 10 10 10 10-4.486 10-10S17.514 2 12 2zm0 1.5c4.687 0 8.5 3.813 8.5 8.5 0 1.462-.372 2.838-1.026 4.041l-2.83-7.757c.473-.025.9-.074.9-.074.424-.05.374-.673-.05-.648 0 0-1.273.1-2.096.1-.773 0-2.071-.1-2.071-.1-.424-.025-.474.623-.05.648 0 0 .401.049.825.074l1.224 3.354-1.72 5.157-2.86-8.511c.474-.025.9-.074.9-.074.424-.05.374-.673-.05-.648 0 0-1.273.1-2.096.1-.148 0-.321-.004-.503-.01A8.486 8.486 0 0 1 12 3.5zM3.5 12c0-1.233.265-2.404.738-3.462l4.067 11.142A8.504 8.504 0 0 1 3.5 12zm8.647 1.387l2.574 7.058a8.497 8.497 0 0 1-5.236-.056l2.662-7.002zm5.16 5.993l2.144-6.201c.4-.999.534-1.797.534-2.509 0-.258-.017-.497-.048-.72A8.458 8.458 0 0 1 20.5 12c0 3.095-1.663 5.806-4.143 7.292l.95-2.912z" />
                                 </svg>
-                                <span className="text-sm font-semibold text-white">WordPress</span>
+                                <span className="text-sm font-semibold text-white">
+                  WordPress
+                </span>
                             </div>
                         </div>
 
@@ -242,6 +249,16 @@ export default function HomePage() {
                             <p className="text-slate-300">
                                 <span className="text-sky-400">REVALIDATE_SECRET</span>=
                                 <span className="text-amber-300">your-webhook-secret</span>
+                            </p>
+                            <p className="text-slate-300">
+                                <span className="text-sky-400">WP_ADMIN_USERNAME</span>=
+                                <span className="text-amber-300">your-wp-admin-user</span>
+                            </p>
+                            <p className="text-slate-300">
+                                <span className="text-sky-400">WP_APPLICATION_PASSWORD</span>=
+                                <span className="text-amber-300">
+                  xxxx xxxx xxxx xxxx xxxx xxxx
+                </span>
                             </p>
                         </div>
                     </div>

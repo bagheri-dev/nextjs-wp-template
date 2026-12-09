@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getPublicOrigin } from "@/lib/origin";
 
 const AUTH_COOKIE_NAME = "wp_jwt_token";
 const AUTH_ROUTES = ["/login", "/register"];
@@ -39,13 +40,14 @@ export function proxy(request: NextRequest) {
 
     const isAuthRoute = matchesRoute(pathname, AUTH_ROUTES);
     const isProtectedRoute = matchesRoute(pathname, PROTECTED_ROUTES);
+    const publicOrigin = getPublicOrigin(request);
 
     if (isAuthRoute && hasValidToken) {
-        return NextResponse.redirect(new URL("/profile", request.url));
+        return NextResponse.redirect(new URL("/profile", publicOrigin));
     }
 
     if (isProtectedRoute && !hasValidToken) {
-        const loginUrl = new URL("/login", request.url);
+        const loginUrl = new URL("/login", publicOrigin);
         loginUrl.searchParams.set("next", pathname);
         const response = NextResponse.redirect(loginUrl);
         if (token) {

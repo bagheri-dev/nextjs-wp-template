@@ -1,7 +1,8 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { z } from "zod";
+import { isHttpsRequest } from "@/lib/http";
 import { wcCart } from "@/lib/wc/cart";
 import type { WcCart } from "@/lib/wc/types";
 
@@ -25,21 +26,6 @@ const removeItemSchema = z.object({
 export type CartActionResult =
     | { success: true; cart: WcCart }
     | { success: false; error: string };
-
-async function isHttpsRequest(): Promise<boolean> {
-    const headerStore = await headers();
-    const forwardedProto = headerStore.get("x-forwarded-proto");
-    if (forwardedProto) {
-        return forwardedProto.split(",")[0]?.trim() === "https";
-    }
-
-    const origin = headerStore.get("origin") || headerStore.get("referer");
-    if (origin) {
-        return origin.startsWith("https://");
-    }
-
-    return (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://");
-}
 
 async function getCartToken(): Promise<string | undefined> {
     const cookieStore = await cookies();
