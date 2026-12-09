@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { wcCart } from "@/lib/wc/cart";
 import type { WcCart } from "@/lib/wc/types";
@@ -26,6 +26,21 @@ export type CartActionResult =
     | { success: true; cart: WcCart }
     | { success: false; error: string };
 
+async function isHttpsRequest(): Promise<boolean> {
+    const headerStore = await headers();
+    const forwardedProto = headerStore.get("x-forwarded-proto");
+    if (forwardedProto) {
+        return forwardedProto.split(",")[0]?.trim() === "https";
+    }
+
+    const origin = headerStore.get("origin") || headerStore.get("referer");
+    if (origin) {
+        return origin.startsWith("https://");
+    }
+
+    return (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://");
+}
+
 async function getCartToken(): Promise<string | undefined> {
     const cookieStore = await cookies();
     return cookieStore.get(CART_TOKEN_COOKIE)?.value;
@@ -34,11 +49,14 @@ async function getCartToken(): Promise<string | undefined> {
 async function saveCartToken(token: string | null): Promise<void> {
     if (!token) return;
     try {
-        const cookieStore = await cookies();
+        const [cookieStore, secure] = await Promise.all([
+            cookies(),
+            isHttpsRequest(),
+        ]);
         cookieStore.set(CART_TOKEN_COOKIE, token, {
             httpOnly: true,
             sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
+            secure,
             path: "/",
             maxAge: CART_TOKEN_MAX_AGE,
         });
@@ -78,7 +96,7 @@ export async function getCartAction(): Promise<CartActionResult> {
 
 export async function addToCartAction(
     productId: number,
-    quantity = 1
+    quantity = 1,
 ): Promise<CartActionResult> {
     const parsed = addItemSchema.safeParse({ productId, quantity });
     if (!parsed.success) {
@@ -90,21 +108,22 @@ export async function addToCartAction(
         const { cart, cartToken } = await wcCart.addItem(
             parsed.data.productId,
             parsed.data.quantity,
-            token
+            token,
         );
         await saveCartToken(cartToken ?? token);
         return { success: true, cart };
     } catch (error) {
         return {
             success: false,
-            error: error instanceof Error ? error.message : "خطا در افزودن به سبد خرید",
+            error:
+                error instanceof Error ? error.message : "خطا در افزودن به سبد خرید",
         };
     }
 }
 
 export async function updateCartItemAction(
     itemKey: string,
-    quantity: number
+    quantity: number,
 ): Promise<CartActionResult> {
     const parsed = updateItemSchema.safeParse({ itemKey, quantity });
     if (!parsed.success) {
@@ -120,20 +139,21 @@ export async function updateCartItemAction(
         const { cart, cartToken } = await wcCart.updateItem(
             parsed.data.itemKey,
             parsed.data.quantity,
-            token
+            token,
         );
         await saveCartToken(cartToken);
         return { success: true, cart };
     } catch (error) {
         return {
             success: false,
-            error: error instanceof Error ? error.message : "خطا در به‌روزرسانی سبد خرید",
+            error:
+                error instanceof Error ? error.message : "خطا در به‌روزرسانی سبد خرید",
         };
     }
 }
 
 export async function removeCartItemAction(
-    itemKey: string
+    itemKey: string,
 ): Promise<CartActionResult> {
     const parsed = removeItemSchema.safeParse({ itemKey });
     if (!parsed.success) {
@@ -148,14 +168,15 @@ export async function removeCartItemAction(
 
         const { cart, cartToken } = await wcCart.removeItem(
             parsed.data.itemKey,
-            token
+            token,
         );
         await saveCartToken(cartToken);
         return { success: true, cart };
     } catch (error) {
         return {
             success: false,
-            error: error instanceof Error ? error.message : "خطا در حذف آیتم از سبد خرید",
+            error:
+                error instanceof Error ? error.message : "خطا در حذف آیتم از سبد خرید",
         };
     }
 }
